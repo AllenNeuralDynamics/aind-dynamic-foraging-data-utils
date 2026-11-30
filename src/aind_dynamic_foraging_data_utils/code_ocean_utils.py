@@ -554,7 +554,8 @@ def get_all_df_for_nwb(filename_sessions, interested_channels=None):
     returns the df_trials, df_events, df_fip
 
     Args:
-        filename_sessions: the NWB files to read
+        filename_sessions: the NWB files to read, as paths or as already-open NWB
+            objects (an open object is used as-is, so its file is not re-read)
         interested_channels (list of str): full FIP stream names to keep, e.g.
             ["G_0_dff-bright_mc-iso-IRLS", ...]. Only these are read out of each
             file (see create_df_fip). None or [] reads every fiber stream.
@@ -573,8 +574,10 @@ def get_all_df_for_nwb(filename_sessions, interested_channels=None):
 
     for idx, nwb_file in enumerate(filename_sessions):
         nwb = nwb_utils.load_nwb_from_filename(nwb_file)
-        ses_idx = nwb_file.split("/")[-1].replace("behavior_", "").rsplit("_", 1)[0]
-        full_ses_idx = nwb_file.split("/")[-1].replace("behavior_", "").rsplit(".", 1)[0]
+        # read from the loaded nwb, not nwb_file, so filename_sessions may hold
+        # already-open NWB objects as well as paths
+        full_ses_idx = nwb.session_id.replace("behavior_", "")
+        ses_idx = full_ses_idx.rsplit("_", 1)[0]
         print(f"CURRENTLY RUNNING {idx+1}/{len(filename_sessions)}: {full_ses_idx}")
         print("--------------------------------------------------")
 
