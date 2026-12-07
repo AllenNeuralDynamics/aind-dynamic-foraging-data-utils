@@ -81,22 +81,27 @@ def enrich_fip_in_df_trials(df_fip, df_trials):
 
     """
 
-    # get the goCue of the next trial defined
-    last_timestamps = df_fip.groupby("ses_idx", sort=False)["timestamps"].last()
-    df_trials["goCue_start_time_next_in_session"] = df_trials.groupby("ses_idx")[
-        "goCue_start_time_in_session"
-    ].shift(
-        -1, fill_value=-1
-    )  # noqa: E501
-    df_trials.loc[
-        df_trials["goCue_start_time_next_in_session"] == -1, "goCue_start_time_next_in_session"
-    ] = last_timestamps  # noqa: E501
-    df_trials["goCue_start_time_next_in_trial"] = (
-        df_trials["goCue_start_time_next_in_session"] - df_trials["goCue_start_time_in_session"]
-    )  # noqa: E501
     # set alignment events and offsets
     alignment_events = ["goCue_start_time_in_trial", "goCue_start_time_next_in_trial"]
     offsets = [-1, -1]
+
+    # get the goCue of the next trial defined. The last trial of a session has no next
+    # goCue, so its window should run to the end of the FIP recording. The window end is
+    # nextGoCue + offsets[1] (exclusive), so set nextGoCue = last_timestamp - offsets[1]
+    # (nudged up by one float step so the final sample is kept).
+    # Map by ses_idx: assigning a ses_idx-indexed Series with .loc aligns on the index
+    # labels and gives NaN, which silently empties the last trial's window.
+    last_timestamps = df_fip.groupby("ses_idx", sort=False)["timestamps"].max()
+    last_next_goCue = np.nextafter(last_timestamps - offsets[1], np.inf)
+    df_trials["goCue_start_time_next_in_session"] = df_trials.groupby("ses_idx")[
+        "goCue_start_time_in_session"
+    ].shift(-1)
+    df_trials["goCue_start_time_next_in_session"] = df_trials[
+        "goCue_start_time_next_in_session"
+    ].fillna(df_trials["ses_idx"].map(last_next_goCue))
+    df_trials["goCue_start_time_next_in_trial"] = (
+        df_trials["goCue_start_time_next_in_session"] - df_trials["goCue_start_time_in_session"]
+    )  # noqa: E501
 
     # updated dataframes
     df_trials_fip = df_trials.copy()
