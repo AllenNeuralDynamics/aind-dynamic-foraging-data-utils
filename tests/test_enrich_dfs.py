@@ -165,7 +165,7 @@ class TestEnrichDfTrialsFm(unittest.TestCase):
 
     def test_no_kernel_columns(self):
         """Without kernel columns the K_* columns are not created."""
-        out = enrich_dfs.enrich_df_trials_fm(_fm_fm_session("A", with_kernel=False))
+        out = enrich_dfs.enrich_df_trials_fm(_fm_session("A", with_kernel=False))
         self.assertFalse([c for c in out.columns if c.startswith("K_")])
         self._assert_col(out, "Q_chosen", [0.1, 0.6, NAN, 0.4])
 
