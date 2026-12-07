@@ -19,6 +19,7 @@ dynamic = ["version"]
 dependencies = [
     'pandas',
     'numpy',
+    'scipy',
     'pynwb',
     'hdmf_zarr<0.14',
     'aind-data-access-api',
