@@ -392,7 +392,6 @@ def get_assets_v2(  # NOQA C901
         warnings.warn("Duplicate session entries in docDB")
         for index, row in duplicated.iterrows():
             print("duplicated: {}".format(row["name"]))
-    results_no_duplicates = results
 
     # Make code ocean ID a column
     results_no_duplicates["code_ocean_asset_id"] = [
