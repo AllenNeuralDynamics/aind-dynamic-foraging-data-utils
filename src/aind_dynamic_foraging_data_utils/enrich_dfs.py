@@ -59,13 +59,13 @@ def extract_signal_window(trial_i, timepoints, varpoints, alignment_events, offs
     return varpoints[(timepoints > t_start) & (timepoints < t_end)]
 
 
-def enrich_fip_in_df_trials(df_fip, df_trials, pre_gocue_sec=180):
+def enrich_fip_in_df_trials(df_fip, df_trials, zscore_pre_gocue_sec=180):
     """
     Processes df_fip and df_trials, computing z-scored data and align FIP data in df_trials
     Args:
         df_fip (pd.DataFrame): A DataFrame with FIP data, each row a timepoint for a signal
         df_trials (pd.DataFrame): A DataFrame of trials (each row a trial)
-        pre_gocue_sec (float or None): z-scoring starts this long before each session's
+        zscore_pre_gocue_sec (float or None): z-scoring starts this long before each session's
             first go cue (default 180 s = 3 min); None = no trimming. See zscore_fip.
     Returns:
         df_fip_z (pd.DataFrame): df_fip updated with a data_z column for
@@ -108,7 +108,7 @@ def enrich_fip_in_df_trials(df_fip, df_trials, pre_gocue_sec=180):
     df_trials_fip = df_trials.copy()
 
     # z-score the data
-    df_fip_z = zscore_fip(df_fip, df_trials=df_trials, pre_gocue_sec=pre_gocue_sec)
+    df_fip_z = zscore_fip(df_fip, df_trials=df_trials, pre_gocue_sec=zscore_pre_gocue_sec)
 
     for (ses_idx, event), df_fip_i in df_fip_z.groupby(["ses_idx", "event"]):
         # pull fip data into df_trials

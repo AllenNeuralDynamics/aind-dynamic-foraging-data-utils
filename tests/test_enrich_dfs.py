@@ -67,7 +67,7 @@ class TestLastTrialFipWindow(unittest.TestCase):
         df_trials = pd.concat([ta, tb], ignore_index=True)
 
         df_fip_z, df_trials_fip = enrich_dfs.enrich_fip_in_df_trials(
-            df_fip, df_trials.copy(), pre_gocue_sec=None
+            df_fip, df_trials.copy(), zscore_pre_gocue_sec=None
         )
         df_fip_final, _, _ = enrich_dfs.remove_tonic_df_fip(
             df_fip_z, df_trials.copy(), df_trials_fip
