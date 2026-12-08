@@ -66,7 +66,9 @@ class TestLastTrialFipWindow(unittest.TestCase):
         df_fip = pd.concat([fa, fb], ignore_index=True)
         df_trials = pd.concat([ta, tb], ignore_index=True)
 
-        df_fip_z, df_trials_fip = enrich_dfs.enrich_fip_in_df_trials(df_fip, df_trials.copy())
+        df_fip_z, df_trials_fip = enrich_dfs.enrich_fip_in_df_trials(
+            df_fip, df_trials.copy(), trim_start_sec=0
+        )
         df_fip_final, _, _ = enrich_dfs.remove_tonic_df_fip(
             df_fip_z, df_trials.copy(), df_trials_fip
         )
@@ -79,6 +81,47 @@ class TestLastTrialFipWindow(unittest.TestCase):
         for ses_idx, df_ses in df_fip.groupby("ses_idx"):
             end = df_fip_final.loc[df_fip_final["ses_idx"] == ses_idx, "timestamps"].max()
             self.assertAlmostEqual(end, df_ses["timestamps"].max())
+
+
+class TestZscoreFip(unittest.TestCase):
+    """Tests for the start-of-recording trimming in zscore_fip."""
+
+    def setUp(self):
+        """Two sessions x two channels, 1 Hz for 1000 s, with a large offset in the first 300 s."""
+        rng = np.random.default_rng(0)
+        t = np.arange(0, 1000.0)
+        frames = []
+        for ses in ["A", "B"]:
+            for ev in ["G_0", "R_0"]:
+                data = rng.standard_normal(len(t)) + (t < 300) * 5
+                frames.append(
+                    pd.DataFrame({"timestamps": t, "data": data, "event": ev, "ses_idx": ses})
+                )
+        self.df_fip = pd.concat(frames, ignore_index=True)
+
+    def _check(self, trim):
+        """z-scores with `trim`; checks rows kept, trimmed samples NaN, rest standardized."""
+        out = enrich_dfs.zscore_fip(self.df_fip, trim_start_sec=trim)
+        self.assertEqual(len(out), len(self.df_fip))
+        early = out["timestamps"] < trim
+        self.assertTrue(out.loc[early, "data_z"].isna().all())
+        self.assertFalse(out.loc[~early, "data_z"].isna().any())
+        for _, g in out[~early].groupby(["ses_idx", "event"]):
+            self.assertAlmostEqual(g["data_z"].mean(), 0)
+            self.assertAlmostEqual(g["data_z"].std(ddof=1), 1)
+
+    def test_default_trims_first_180_s(self):
+        """Default drops the first 180 s from the stats."""
+        out = enrich_dfs.zscore_fip(self.df_fip)
+        self.assertEqual(out["data_z"].isna().sum(), 180 * 4)
+
+    def test_no_trim(self):
+        """trim_start_sec=0 z-scores the whole recording."""
+        self._check(0)
+
+    def test_custom_trim(self):
+        """An explicit trim (here 600 s) is honored."""
+        self._check(600)
 
 
 def _fm_session(ses_idx, with_kernel=True):
