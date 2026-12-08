@@ -184,7 +184,7 @@ def get_assets_v1(  # NOQA: C901
         stage_filter = {}
 
     # What information to return
-    if (len(input_projection) == 0) & len(subjects) == 0:
+    if len(input_projection) == 0 and len(subjects) == 0:
         projection = {
             "name": 1,
             "_id": 1,
@@ -349,7 +349,7 @@ def get_assets_v2(  # NOQA C901
         task_filter = v2_filter
 
     # What information to return
-    if (len(input_projection) == 0) & len(subjects) == 0:
+    if len(input_projection) == 0 and len(subjects) == 0:
         projection = {
             "name": 1,
             "_id": 1,
@@ -713,8 +713,12 @@ def get_foraging_model_info(
             df_trials_fm.loc[mouse_choice_idx, "L_kernel"] = choice_kernel[0, :-1]
             df_trials_fm.loc[mouse_choice_idx, "R_kernel"] = choice_kernel[1, :-1]
 
-    df_sess_params = pd.DataFrame(df_sess_params)
-    df_sess_fm = df_sess.merge(df_sess_params, how="left", on=["ses_idx"])
+    if df_sess_params:
+        df_sess_fm = df_sess.merge(pd.DataFrame(df_sess_params), how="left", on=["ses_idx"])
+    else:
+        # no session had a fit: an empty frame has no ses_idx column to merge on, so
+        # return the sessions unchanged (no fitted-parameter columns)
+        df_sess_fm = df_sess.copy()
 
     if loc:
         df_sess_fm.to_csv(loc + "df_sess_fm.csv")

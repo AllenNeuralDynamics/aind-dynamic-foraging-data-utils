@@ -23,6 +23,7 @@ dependencies = [
     'pynwb',
     'hdmf_zarr<0.14',
     'aind-data-access-api',
+    'aind-analysis-arch-result-access>=1.0.0',
     'codeocean',
     's3fs >= 2025.10.0'
 ]
