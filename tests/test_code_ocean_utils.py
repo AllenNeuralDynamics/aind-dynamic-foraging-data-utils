@@ -269,6 +269,7 @@ class TestGetAllDfForNwb(unittest.TestCase):
         real = nwb_utils.create_df_trials
 
         def flaky(nwb, *args, **kwargs):
+            """Raise for the 697062 session, and build df_trials normally for any other."""
             if "697062" in nwb.session_id:
                 raise ValueError("bad trials")
             return real(nwb, *args, **kwargs)
