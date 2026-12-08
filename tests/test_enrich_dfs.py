@@ -67,7 +67,7 @@ class TestLastTrialFipWindow(unittest.TestCase):
         df_trials = pd.concat([ta, tb], ignore_index=True)
 
         df_fip_z, df_trials_fip = enrich_dfs.enrich_fip_in_df_trials(
-            df_fip, df_trials.copy(), trim_start_sec=0
+            df_fip, df_trials.copy(), pre_gocue_sec=None
         )
         df_fip_final, _, _ = enrich_dfs.remove_tonic_df_fip(
             df_fip_z, df_trials.copy(), df_trials_fip
@@ -84,10 +84,13 @@ class TestLastTrialFipWindow(unittest.TestCase):
 
 
 class TestZscoreFip(unittest.TestCase):
-    """Tests for the start-of-recording trimming in zscore_fip."""
+    """Tests for the pre-go-cue trimming in zscore_fip."""
 
     def setUp(self):
-        """Two sessions x two channels, 1 Hz for 1000 s, with a large offset in the first 300 s."""
+        """
+        Session A: 1 Hz, 0-1000 s, first go cue at 500 s. Session B: first go cue at 100 s.
+        Two channels each. Data has a large offset in the first 300 s.
+        """
         rng = np.random.default_rng(0)
         t = np.arange(0, 1000.0)
         frames = []
@@ -98,30 +101,49 @@ class TestZscoreFip(unittest.TestCase):
                     pd.DataFrame({"timestamps": t, "data": data, "event": ev, "ses_idx": ses})
                 )
         self.df_fip = pd.concat(frames, ignore_index=True)
+        self.df_trials = pd.DataFrame(
+            {"ses_idx": ["A", "A", "B"], "goCue_start_time_in_session": [500.0, 520.0, 100.0]}
+        )
 
-    def _check(self, trim):
-        """z-scores with `trim`; checks rows kept, trimmed samples NaN, rest standardized."""
-        out = enrich_dfs.zscore_fip(self.df_fip, trim_start_sec=trim)
+    def _check(self, out, cutoffs):
+        """
+        Checks all rows are kept, samples before each session's cutoff are NaN, and the
+        remaining samples are standardized within each session and channel.
+        """
         self.assertEqual(len(out), len(self.df_fip))
-        early = out["timestamps"] < trim
+        early = out["timestamps"] < out["ses_idx"].map(cutoffs)
         self.assertTrue(out.loc[early, "data_z"].isna().all())
         self.assertFalse(out.loc[~early, "data_z"].isna().any())
         for _, g in out[~early].groupby(["ses_idx", "event"]):
             self.assertAlmostEqual(g["data_z"].mean(), 0)
             self.assertAlmostEqual(g["data_z"].std(ddof=1), 1)
 
-    def test_default_trims_first_180_s(self):
-        """Default drops the first 180 s from the stats."""
-        out = enrich_dfs.zscore_fip(self.df_fip)
-        self.assertEqual(out["data_z"].isna().sum(), 180 * 4)
+    def test_default_starts_180_s_before_first_go_cue(self):
+        """Default cutoff is 180 s before each session's first go cue (A: 320 s, B: -80 s)."""
+        out = enrich_dfs.zscore_fip(self.df_fip, df_trials=self.df_trials)
+        self._check(out, {"A": 320.0, "B": -80.0})
+        self.assertEqual(out["data_z"].isna().sum(), 320 * 2)
+
+    def test_custom_pre_gocue(self):
+        """pre_gocue_sec changes the default window."""
+        out = enrich_dfs.zscore_fip(self.df_fip, df_trials=self.df_trials, pre_gocue_sec=60)
+        self._check(out, {"A": 440.0, "B": 40.0})
+
+    def test_session_without_trials_not_trimmed(self):
+        """A session absent from df_trials keeps all its samples."""
+        df_trials = self.df_trials[self.df_trials["ses_idx"] == "A"]
+        out = enrich_dfs.zscore_fip(self.df_fip, df_trials=df_trials)
+        self._check(out, {"A": 320.0, "B": -np.inf})
+
+    def test_default_requires_df_trials(self):
+        """The go-cue-relative default needs df_trials."""
+        with self.assertRaises(ValueError):
+            enrich_dfs.zscore_fip(self.df_fip)
 
     def test_no_trim(self):
-        """trim_start_sec=0 z-scores the whole recording."""
-        self._check(0)
-
-    def test_custom_trim(self):
-        """An explicit trim (here 600 s) is honored."""
-        self._check(600)
+        """pre_gocue_sec=None z-scores the whole recording (df_trials not needed)."""
+        out = enrich_dfs.zscore_fip(self.df_fip, pre_gocue_sec=None)
+        self._check(out, {"A": 0.0, "B": 0.0})
 
 
 def _fm_session(ses_idx, with_kernel=True):

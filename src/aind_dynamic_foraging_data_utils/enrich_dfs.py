@@ -59,14 +59,14 @@ def extract_signal_window(trial_i, timepoints, varpoints, alignment_events, offs
     return varpoints[(timepoints > t_start) & (timepoints < t_end)]
 
 
-def enrich_fip_in_df_trials(df_fip, df_trials, trim_start_sec=180):
+def enrich_fip_in_df_trials(df_fip, df_trials, pre_gocue_sec=180):
     """
     Processes df_fip and df_trials, computing z-scored data and align FIP data in df_trials
     Args:
         df_fip (pd.DataFrame): A DataFrame with FIP data, each row a timepoint for a signal
         df_trials (pd.DataFrame): A DataFrame of trials (each row a trial)
-        trim_start_sec (float): seconds chopped from the start of each recording
-            before z-scoring (default 180; 0 = none). See zscore_fip.
+        pre_gocue_sec (float or None): z-scoring starts this long before each session's
+            first go cue (default 180 s = 3 min); None = no trimming. See zscore_fip.
     Returns:
         df_fip_z (pd.DataFrame): df_fip updated with a data_z column for
                                 z-scored data within a session
@@ -108,7 +108,7 @@ def enrich_fip_in_df_trials(df_fip, df_trials, trim_start_sec=180):
     df_trials_fip = df_trials.copy()
 
     # z-score the data
-    df_fip_z = zscore_fip(df_fip, trim_start_sec=trim_start_sec)
+    df_fip_z = zscore_fip(df_fip, df_trials=df_trials, pre_gocue_sec=pre_gocue_sec)
 
     for (ses_idx, event), df_fip_i in df_fip_z.groupby(["ses_idx", "event"]):
         # pull fip data into df_trials
@@ -156,29 +156,38 @@ def enrich_fip_in_df_trials(df_fip, df_trials, trim_start_sec=180):
     return (df_fip_z, df_trials_fip)
 
 
-def zscore_fip(df_fip, data_col="data", trim_start_sec=180):
+def zscore_fip(df_fip, data_col="data", df_trials=None, pre_gocue_sec=180):
     """
     z-score FIP signal separately for each channel and session.
-    The first `trim_start_sec` seconds of each session's recording are excluded from the
-    mean/std and get NaN in the z-scored column. df_fip keeps all its rows.
+    Samples earlier than `pre_gocue_sec` before the session's first go cue are excluded
+    from the mean/std and get NaN in the z-scored column. df_fip keeps all its rows.
 
     df_fip: dataframe of FIP data, must contain signal in "data" column, channels
         separated by "event", and sessions separated by "ses_idx"
     data_col (str): name of the column in df_fip to be zscored
-    trim_start_sec (float): seconds chopped from the start of each session's recording
-        (default 180 = 3 min). 0 = no trimming.
+    df_trials (pd.DataFrame): trials with "ses_idx" and "goCue_start_time_in_session".
+        Required unless pre_gocue_sec is None. Sessions with no trials are not trimmed.
+    pre_gocue_sec (float or None): how long before the first go cue z-scoring starts
+        (default 180 = 3 min). None = no trimming (df_trials may then be None).
     returns
     df_fip_z: dataframe with additional column "<data_col>_z" with z-scored signal
         (NaN for the trimmed samples)
 
     example:
-    nwb.df_fip = zscore_fip(nwb.df_fip)                      # chop first 3 min
-    nwb.df_fip = zscore_fip(nwb.df_fip, trim_start_sec=600)  # chop first 10 min
-    nwb.df_fip = zscore_fip(nwb.df_fip, trim_start_sec=0)    # no trimming
+    nwb.df_fip = zscore_fip(nwb.df_fip, df_trials=nwb.df_trials)  # start 3 min before 1st cue
+    nwb.df_fip = zscore_fip(nwb.df_fip, pre_gocue_sec=None)       # no trimming
     """
     df_fip_z = df_fip.copy()
-    t0 = df_fip_z.groupby("ses_idx")["timestamps"].transform("min")
-    keep = df_fip_z["timestamps"] >= t0 + trim_start_sec
+
+    if pre_gocue_sec is None:
+        keep = pd.Series(True, index=df_fip_z.index)
+    else:
+        if df_trials is None:
+            raise ValueError("df_trials is required unless pre_gocue_sec is None")
+        first_cue = df_trials.groupby("ses_idx")["goCue_start_time_in_session"].min()
+        cutoff = df_fip_z["ses_idx"].map(first_cue - pre_gocue_sec)
+        # a NaN cutoff (session without trials) means no trimming
+        keep = df_fip_z["timestamps"] >= cutoff.fillna(-np.inf)
 
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", category=RuntimeWarning)
