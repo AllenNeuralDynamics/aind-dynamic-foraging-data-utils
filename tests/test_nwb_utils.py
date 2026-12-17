@@ -5,6 +5,7 @@ import io
 import os
 import unittest
 import warnings
+from types import SimpleNamespace
 
 import numpy as np
 
@@ -72,6 +73,30 @@ class TestCreateDfEvents(unittest.TestCase):
         self.assertIn("left_lick_time", set(self.df["event"]))
         df = nwb_utils.create_df_events(self.nwb, ignore=["left_lick_time"], verbose=False)
         self.assertNotIn("left_lick_time", set(df["event"]))
+
+    def test_default_and_opt_in_event_filters(self):
+        """The default preserves other events; None opts in to lick and reward events."""
+        acquisitions = dict(self.nwb.acquisition)
+        acquisitions["optogenetics_time"] = acquisitions["left_lick_time"]
+        acquisitions["sniff_detector"] = acquisitions["left_lick_time"]
+        nwb = SimpleNamespace(
+            acquisition=acquisitions, trials=self.nwb.trials, session_id=self.nwb.session_id
+        )
+
+        default = nwb_utils.create_df_events(nwb, verbose=False)
+        old_default = nwb_utils.create_df_events(nwb, ignore=["sniff_detector"], verbose=False)
+        self.assertEqual(set(default["event"]), set(old_default["event"]))
+        self.assertIn("optogenetics_time", set(default["event"]))
+        self.assertNotIn("sniff_detector", set(default["event"]))
+
+        narrow = nwb_utils.create_df_events(nwb, ignore=None, verbose=False)
+        self.assertNotIn("optogenetics_time", set(narrow["event"]))
+        self.assertNotIn("sniff_detector", set(narrow["event"]))
+        self.assertIn("left_lick_time", set(narrow["event"]))
+        self.assertIn("goCue_start_time", set(narrow["event"]))
+
+        unfiltered = nwb_utils.create_df_events(nwb, ignore=[], verbose=False)
+        self.assertIn("sniff_detector", set(unfiltered["event"]))
 
     def test_index_trial_on_options(self):
         """Trials can be indexed on trial start, or on any timestamp column of nwb.trials."""

@@ -603,7 +603,7 @@ def create_df_events(  # NOQA C901
     nwb_filename,
     adjust_time=True,
     verbose=True,
-    ignore=None,
+    ignore=["sniff_detector"],
     index_trial_on="goCue",
 ):
     """
@@ -614,15 +614,14 @@ def create_df_events(  # NOQA C901
     ignore (List), event fields to ignore in dataframe creation
         Useful if e.g. continuous data in events.
         FIP data will always be ignored.
-        If None, then defaults to ignoring everything but lick times and reward times
+        Defaults to ["sniff_detector"]. If None, ignores everything but lick and reward times.
     index_trial_on (str), how to index trials, must be in a column in nwb.trials that is
         a timestamp, defines the start time of each trial
     """
 
     nwb = load_nwb_from_filename(nwb_filename)
 
-    # If we weren't given an ignore list, we default to ignoring all events other than
-    # lick times and reward times.
+    # If ignore is None, ignore all events other than lick times and reward times.
     if ignore is None:
         all_acquisition_keys = set(list(nwb.acquisition.keys())) - set(
             [
