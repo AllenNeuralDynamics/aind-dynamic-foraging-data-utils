@@ -547,7 +547,7 @@ def add_s3_location(results):
     return results
 
 
-def get_all_df_for_nwb(filename_sessions, interested_channels=None):
+def get_all_df_for_nwb(filename_sessions, interested_channels=None, ignore_events=None):
     """
     get_all_df_for_nwb gets all the dataframes for the NWB and
     returns the df_trials, df_events, df_fip
@@ -558,6 +558,8 @@ def get_all_df_for_nwb(filename_sessions, interested_channels=None):
         interested_channels (list of str): full FIP stream names to keep, e.g.
             ["G_0_dff-bright_mc-iso-IRLS", ...]. Only these are read out of each
             file (see create_df_fip). None or [] reads every fiber stream.
+        ignore_events (list): events in nwb.acquistiton to ignore when creating the
+            events table. Defaults to ignoring everything but lick and reward times
 
     Returns:
         df_trials (pd.DataFrame): dataframe with each row a trial from sessions
@@ -604,7 +606,7 @@ def get_all_df_for_nwb(filename_sessions, interested_channels=None):
 
         # Events
         try:
-            df_ses_events = nwb_utils.create_df_events(nwb)
+            df_ses_events = nwb_utils.create_df_events(nwb, ignore=ignore_events)
             df_ses_events["ses_idx"] = ses_idx  # Add session identifier
             list_df_events.append(df_ses_events)
         except Exception as e:
