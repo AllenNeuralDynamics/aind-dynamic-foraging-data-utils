@@ -8,7 +8,7 @@ on:
 # Requires that svc-aindscicomp be added as an admin to repo.
 jobs:
   update_badges:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     continue-on-error: true
     steps:
     - uses: actions/checkout@v3
@@ -19,7 +19,7 @@ jobs:
     - name: Set up Python 3.9
       uses: actions/setup-python@v3
       with:
-        python-version: 3.9.0
+        python-version: '3.9'
     - name: Install dependencies
       run: | 
         python -m pip install -e .[dev] --no-cache-dir
@@ -67,7 +67,7 @@ jobs:
   publish:
     needs: tag
     if: true
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v3
       - name: Pull latest changes
@@ -75,7 +75,7 @@ jobs:
       - name: Set up Python 3.9
         uses: actions/setup-python@v2
         with:
-          python-version: 3.9.0
+          python-version: '3.9'
       - name: Install dependencies
         run: |
           pip install --upgrade setuptools wheel twine build
